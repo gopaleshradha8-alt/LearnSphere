@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnSphere | Online learning for CS students</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--board:#1d4f91;--chalk:#12365f;--ink:#152a43;--paper:#fff;--bg:#f2f8ff;--yellow:#cfe4ff;--line:#bcd6f5}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font:16px/1.5 Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{font-family:Roboto,Arial,sans-serif;line-height:1.2}
+nav{display:flex;flex-wrap:wrap;gap:18px;padding:10px 6%;background:#dcecff}
+nav a{color:var(--chalk);text-decoration:none}
+nav b{margin-right:auto;color:var(--board);font:700 20px Roboto,Arial,sans-serif}
+header{background:#e6f1ff;color:var(--chalk);padding:22px 6% 26px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(1.4rem,4vw,2rem)}
+section{padding:24px 6%}
+h2{font-size:1.35rem;margin-bottom:12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.92rem}
+.card button,.card progress,.card a{margin-top:8px}
+button,.btn,input{font:600 1rem Roboto,Arial,sans-serif;padding:8px 14px;border-radius:6px;border:2px solid var(--board)}
+button,.btn{background:var(--paper);color:var(--board);cursor:pointer}
+button.on,.btn{background:var(--yellow);text-decoration:none;display:inline-block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+input{flex:1;min-width:180px;font-weight:400}
+progress{width:100%;height:14px;accent-color:var(--board)}
+label{display:block;margin:6px 0}
+dialog{margin:auto;max-width:460px;width:92%;border:0;border-radius:12px;padding:24px}
+footer{background:#dcecff;color:var(--chalk);padding:16px 6%}
+:focus-visible{outline:3px solid #1d4f91;outline-offset:2px}
+</style>
+</head>
+<body>
+<nav><b>LearnSphere</b><a href="#courses">Courses</a><a href="#progress">Progress</a><a href="#quiz">Quiz</a><a href="#resources">Resources</a></nav>
+<header>
+  <h1>Learn one lesson today. See it add up.</h1>
+  <p style="margin:8px 0 14px">Short computer science courses with lesson previews, progress tracking and quick quizzes.</p>
+  <a class="btn" href="#courses">Browse courses</a>
+</header>
+
+<section id="courses">
+  <h2>Courses</h2>
+  <div class="tools">
+    <input id="search" placeholder="Search courses" aria-label="Search courses">
+    <button class="on" data-f="All">All</button>
+    <button data-f="Web">Web</button>
+    <button data-f="Programming">Programming</button>
+    <button data-f="Data">Data</button>
+  </div>
+  <div class="grid" id="list"></div>
+</section>
+
+<section id="progress">
+  <h2>Your progress</h2>
+  <p id="total"></p>
+  <div class="grid" id="bars"></div>
+</section>
+
+<section id="quiz">
+  <h2>Quick quiz</h2>
+  <div class="card">
+    <h3 id="q"></h3>
+    <div id="opts" class="tools" style="margin:12px 0"></div>
+    <p id="result" aria-live="polite"></p>
+    <button id="next">Next question</button>
+  </div>
+</section>
+
+<section id="resources">
+  <h2>Resource hub</h2>
+  <div class="grid">
+    <div class="card"><h3>MDN Web Docs</h3><p>HTML, CSS and JavaScript reference.</p><a href="https://developer.mozilla.org" target="_blank" rel="noopener">Open MDN</a></div>
+    <div class="card"><h3>Python Tutorial</h3><p>The official beginner tutorial.</p><a href="https://docs.python.org/3/tutorial/" target="_blank" rel="noopener">Open tutorial</a></div>
+    <div class="card"><h3>SWAYAM</h3><p>Free courses from the Government of India.</p><a href="https://swayam.gov.in" target="_blank" rel="noopener">Open SWAYAM</a></div>
+  </div>
+</section>
+
+<footer>LearnSphere. A student project for the Technofest web design challenge.</footer>
+<dialog id="box"></dialog>
+
+<script>
+const courses = [
+  {name:"HTML and CSS Basics", type:"Web", lessons:["Page structure","Selectors and colours","Flexbox layout"]},
+  {name:"JavaScript Starter", type:"Web", lessons:["Variables","Functions","Events"]},
+  {name:"Python for Beginners", type:"Programming", lessons:["Input and output","Loops","Lists"]},
+  {name:"C Programming", type:"Programming", lessons:["Data types","Arrays","Pointers"]},
+  {name:"Database and SQL", type:"Data", lessons:["Tables and keys","SELECT queries","Joins"]}
+];
+const quiz = [
+  ["Which tag creates a hyperlink?", ["<link>","<a>","<href>"], 1],
+  ["Which keyword declares a constant in JavaScript?", ["var","let","const"], 2],
+  ["Which SQL command reads data?", ["SELECT","GET","READ"], 0]
+];
+const $ = id => document.getElementById(id);
+let done = {};
+try { done = JSON.parse(localStorage.getItem("done")) || {}; } catch(e) {}
+let filter = "All", current = 0;
+
+function showCourses(){
+  const text = $("search").value.toLowerCase();
+  $("list").innerHTML = courses.map((c,i) =>
+    (filter==="All" || c.type===filter) && c.name.toLowerCase().includes(text)
+    ? `<div class="card"><h3>${c.name}</h3><p>${c.type}, ${c.lessons.length} lessons</p><button onclick="openCourse(${i})">View lessons</button></div>`
+    : "").join("") || "<p>No course found. Try another word.</p>";
+}
+function showProgress(){
+  let finished = 0, all = 0;
+  $("bars").innerHTML = courses.map(c => {
+    const n = c.lessons.filter(l => done[c.name+l]).length;
+    finished += n; all += c.lessons.length;
+    return `<div class="card"><h3>${c.name}</h3><progress value="${n}" max="${c.lessons.length}"></progress><p>${n} of ${c.lessons.length} done</p></div>`;
+  }).join("");
+  $("total").textContent = `You have completed ${finished} of ${all} lessons.`;
+}
+function openCourse(i){
+  const c = courses[i];
+  $("box").innerHTML = `<h3>${c.name}</h3>` +
+    c.lessons.map((l,j) => `<label><input type="checkbox" ${done[c.name+l]?"checked":""} onchange="mark(${i},${j},this.checked)"> ${l}</label>`).join("") +
+    `<button onclick="$('box').close()">Close</button>`;
+  $("box").showModal();
+}
+function mark(i,j,value){
+  done[courses[i].name + courses[i].lessons[j]] = value;
+  try { localStorage.setItem("done", JSON.stringify(done)); } catch(e) {}
+  showProgress();
+}
+function showQuiz(){
+  const [question, options, answer] = quiz[current];
+  $("q").textContent = question;
+  $("result").textContent = "";
+  $("opts").innerHTML = "";
+  options.forEach((o,i) => {
+    const b = document.createElement("button");
+    b.textContent = o;
+    b.onclick = () => $("result").textContent = i===answer ? "Correct!" : "Not correct. Try again.";
+    $("opts").appendChild(b);
+  });
+}
+$("next").onclick = () => { current = (current+1) % quiz.length; showQuiz(); };
+$("search").oninput = showCourses;
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+  document.querySelector("[data-f].on").classList.remove("on");
+  b.classList.add("on");
+  filter = b.dataset.f;
+  showCourses();
+});
+showCourses(); showProgress(); showQuiz();
+</script>
+</body>
+</html>
